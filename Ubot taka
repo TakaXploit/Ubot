@@ -1,0 +1,253 @@
+from telethon import TelegramClient, events, Button
+import os
+from datetime
+import datetime, timedelta, timezone
+from telethon 
+import events
+import random
+
+api_id = 24759700
+api_hash = '9b57f6a311d64de18d6446db19f78643'
+session = 'userbot'
+
+client = TelegramClient(session, api_id, api_hash)
+
+# Penyimpanan sementara
+blocked_groups = set()
+premium_users = {}
+afk_data = {"status": False, "reason": ""}
+qr_data = None
+welcome_enabled = True
+welcome_msg = "Selamat Datang"
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.menu$'))
+async def menu_handler(event):
+    await event.reply(
+        "```Ubot prem v4\n```"
+        "‍```Developer: Taka Bonerate\n```"
+        "```Telegram: @Takanoper\n\n```"
+        "```Perfix: . \n\n```"
+        "````🜲 .ogc <pesan>\n"
+        "🜲 .bc <pesan>\n"
+        "🜲 .blockgc\n"
+        "🜲 .listblock\n"
+        "🜲 .addprem <id>\n"
+        "🜲 .setqr (kirim gambar)\n"
+        "🜲 .qr\n"
+        "🜲 .afk <alasan>\n"
+        "🜲 .bafk\n"
+        "🜲 .done <barang>\n"
+        "🜲 .proses <barang>\n"
+        "🜲 .setwlc <pesan>\n"
+        "🜲 .nonwlc
+        "🜲 .setpay
+        "🜲 .ambilpay```"
+    )
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.ogc (.+)'))
+async def ogc_handler(event):
+    pesan = event.pattern_match.group(1)
+    total, gagal = 0, 0
+
+    async for dialog in client.iter_dialogs():
+        if dialog.is_group and dialog.id not in blocked_groups:
+            try:
+                await client.send_message(
+                    dialog.id,
+                    pesan,
+                    buttons=[Button.url("🌟 Developer", "https://t.me/Takanoper")]
+                )
+                total += 1
+            except:
+                gagal += 1
+
+    await event.reply(f"✅ Broadcast selesai.\n🟢 Sukses: {total}\n🔴 Gagal: {gagal}")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.bc (.+)'))
+async def bc_handler(event):
+    msg = event.pattern_match.group(1)
+    total = 0
+
+    async for dialog in client.iter_dialogs():
+        if dialog.is_group and dialog.id not in blocked_groups:
+            try:
+                await client.send_message(dialog.id, msg)
+                total += 1
+            except:
+                pass
+
+    await event.reply(f"📢 Broadcast selesai ke {total} grup.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.blockgc$'))
+async def blockgc(event):
+    blocked_groups.add(event.chat_id)
+    await event.reply("✅ Grup ini diblokir dari broadcast.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.listblock$'))
+async def listblock(event):
+    if not blocked_groups:
+        await event.reply("✅ Tidak ada grup yang diblokir.")
+    else:
+        result = "\n".join([f"• `{gid}`" for gid in blocked_groups])
+        await event.reply(f"📛 Grup Diblokir:\n{result}")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.addprem (\d+)'))
+async def addprem(event):
+    uid = int(event.pattern_match.group(1))
+    premium_users[uid] = True
+    await event.reply(f"✅ User `{uid}` kini premium.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.afk (.+)'))
+async def afk_on(event):
+    afk_data["status"] = True
+    afk_data["reason"] = event.pattern_match.group(1)
+    await event.reply(f"AFK: {afk_data['reason']}")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.bafk$'))
+async def afk_off(event):
+    afk_data["status"] = False
+    afk_data["reason"] = ""
+    await event.reply("✅ AFK dinonaktifkan.")
+
+@client.on(events.NewMessage(incoming=True))
+async def afk_reply(event):
+    if afk_data["status"] and event.is_private:
+        await event.reply(f"👋 Saya sedang AFK\n📝 Alasan: {afk_data['reason']}")
+
+# Zona waktu WIB (UTC+7)
+WIB = timezone(timedelta(hours=7))
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.done (.+)'))
+async def done_handler(event):
+    barang = event.pattern_match.group(1)
+    # Ambil waktu sekarang sesuai WIB
+    waktu_sekarang = datetime.now(WIB).strftime("%d-%m-%Y %H:%M:%S")
+    # Format pesan rapi
+    teks = (
+        "```\n"
+        f"ALLHAMDULILAH DONE ✅\n"
+        f"Barang : {barang}\n"
+        f"Waktu  : {waktu_sekarang} WIB\n"
+        "TERIMAKASIH SUDAH TRANSAKSI\n"
+        "```"
+    )
+    await event.reply(teks)
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.proses (.+)'))
+async def proses_handler(event):
+    barang = event.pattern_match.group(1)
+    await event.reply(f"Barang *{barang}* Sedang di proses mohon menunggu dan jangan spam.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.setqr$'))
+async def setqr(event):
+    reply = await event.get_reply_message()
+    if reply and reply.media:
+        global qr_data
+        qr_data = reply.media
+        await event.reply("✅ QR berhasil disimpan ke database.")
+    else:
+        await event.reply("❌ Balas gambar QR dengan perintah `.setqr`.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.qr$'))
+async def send_qr(event):
+    if qr_data:
+        await client.send_file(event.chat_id, qr_data, caption="Berikut qr mu")
+    else:
+        await event.reply("❌ QR belum disetel silakan tulis .setqr untuk menyimpan qr.")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.setwlc (.+)'))
+async def setwlc(event):
+    global welcome_enabled, welcome_msg
+    welcome_msg = event.pattern_match.group(1)
+    welcome_enabled = True
+    await event.reply("Berhasil menambahkan ke database")
+
+# Variabel penyimpanan sementara untuk payment
+payment_data = {"dana": None, "gopay": None}
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.setpay (\d+)(?: (\d+))?$'))
+async def setpay_handler(event):
+    dana_num = event.pattern_match.group(1)
+    gopay_num = event.pattern_match.group(2) if event.pattern_match.group(2) else None
+    
+    payment_data["dana"] = dana_num
+    payment_data["gopay"] = gopay_num
+    
+    teks = (
+        "```\n"
+        "PAYMENT BERHASIL DISET\n"
+        f"Dana  : {dana_num}\n"
+    )
+    if gopay_num:
+        teks += f"Gopay : {gopay_num}\n"
+    teks += "```"
+    
+    await event.reply(teks)
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.ambilpay$'))
+async def ambilpay_handler(event):
+    if not payment_data["dana"]:
+        await event.reply("Payment belum diatur, gunakan `.setpay <dana> [gopay]`")
+        return
+    
+    teks = (
+        "```\n"
+        "📌 PAYMENT INFO\n"
+        f"Dana  : {payment_data['dana']}\n"
+    )
+    if payment_data["gopay"]:
+        teks += f"Gopay : {payment_data['gopay']}\n"
+    teks += "```"
+    
+    await event.reply(teks)
+
+# List API neko yang aman
+neko_api_list = [
+    "https://nekos.life/api/v2/img/neko",
+    "https://api.waifu.pics/sfw/neko",
+    "https://api.catboys.com/img"
+]
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.neko$'))
+async def neko_handler(event):
+    try:
+        # Pilih API acak
+        api_url = random.choice(neko_api_list)
+        response = requests.get(api_url).json()
+
+        # Ambil link gambar sesuai struktur API
+        if "url" in response:
+            img_url = response["url"]
+        elif "image" in response:
+            img_url = response["image"]
+        else:
+            return await event.reply("❌ Gagal menemukan gambar neko.")
+
+        # Download gambar ke file lokal
+        img_data = requests.get(img_url).content
+        filename = "neko.jpg"
+        with open(filename, "wb") as f:
+            f.write(img_data)
+
+        # Kirim file gambar
+        await client.send_file(event.chat_id, filename)
+
+        # Hapus file setelah dikirim
+        os.remove(filename)
+    except Exception as e:
+        await event.reply(f"❌ Error mengambil gambar neko.\n`{e}`")
+
+@client.on(events.NewMessage(outgoing=True, pattern=r'^\.nonwlc$'))
+async def nonwlc(event):
+    global welcome_enabled
+    welcome_enabled = False
+    await event.reply("Pesan welcome dinonaktifkan.")
+
+@client.on(events.NewMessage(incoming=True))
+async def private_welcome(event):
+    if event.is_private and welcome_enabled:
+        await event.reply(welcome_msg)
+
+client.start()
+print("UBOT TAKA READY!!")
+client.run_until_disconnected()
